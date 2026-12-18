@@ -1,0 +1,696 @@
+{
+ "by_group": {
+  "baseline": [
+   {
+    "findings": 87,
+    "group": "KaiMonkey, Checkov",
+    "rates": [
+     63.22,
+     63.22,
+     60.92
+    ]
+   },
+   {
+    "findings": 38,
+    "group": "KaiMonkey, Trivy",
+    "rates": [
+     81.58,
+     81.58,
+     84.21
+    ]
+   },
+   {
+    "findings": 151,
+    "group": "TerraGoat, Checkov",
+    "rates": [
+     69.54,
+     67.55,
+     70.2
+    ]
+   },
+   {
+    "findings": 82,
+    "group": "TerraGoat, Trivy",
+    "rates": [
+     82.93,
+     80.49,
+     79.27
+    ]
+   }
+  ],
+  "proposed": [
+   {
+    "findings": 87,
+    "group": "KaiMonkey, Checkov",
+    "rates": [
+     75.86,
+     77.01,
+     75.86
+    ]
+   },
+   {
+    "findings": 38,
+    "group": "KaiMonkey, Trivy",
+    "rates": [
+     92.11,
+     92.11,
+     89.47
+    ]
+   },
+   {
+    "findings": 151,
+    "group": "TerraGoat, Checkov",
+    "rates": [
+     80.79,
+     80.13,
+     79.47
+    ]
+   },
+   {
+    "findings": 82,
+    "group": "TerraGoat, Trivy",
+    "rates": [
+     91.46,
+     95.12,
+     93.9
+    ]
+   }
+  ]
+ },
+ "details": {
+  "per_run": {
+   "baseline": [
+    {
+     "escalated_rules": {},
+     "findings_with_side_effects": 74,
+     "new_findings_by_rule": {
+      "AWS-0065": 8,
+      "AWS-0086": 11,
+      "AWS-0087": 12,
+      "AWS-0093": 11,
+      "CKV2_AWS_6": 7,
+      "CKV2_AWS_61": 7,
+      "CKV2_AWS_64": 11,
+      "CKV_AWS_7": 11
+     },
+     "steps": {
+      "1": 358
+     },
+     "validate_errors": {
+      "Duplicate data": 1,
+      "Reference to undeclared input variable": 12,
+      "Reference to undeclared resource": 4,
+      "Unsupported argument": 9,
+      "Unsupported block type": 5,
+      "Value for unconfigurable attribute": 1,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 1,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.data": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.operations": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV_AWS_117:lambda.tf:aws_lambda_function.analysis_lambda": "subnet_ids         = [\"subnet-12345\"]",
+      "terragoat:checkov:CKV_AWS_327:rds.tf:aws_rds_cluster.app9-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app6-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:trivy:AWS-0345:db-app.tf:aws_iam_role_policy.ec2policy": "\"arn:aws:s3:::example-bucket\","
+     },
+     "verified_without_side_effects": 213
+    },
+    {
+     "escalated_rules": {},
+     "findings_with_side_effects": 76,
+     "new_findings_by_rule": {
+      "AWS-0065": 8,
+      "AWS-0086": 10,
+      "AWS-0087": 11,
+      "AWS-0093": 11,
+      "CKV2_AWS_6": 7,
+      "CKV2_AWS_61": 7,
+      "CKV2_AWS_64": 10,
+      "CKV_AWS_7": 11
+     },
+     "steps": {
+      "1": 358
+     },
+     "validate_errors": {
+      "Duplicate data": 2,
+      "Missing required argument": 2,
+      "Reference to undeclared input variable": 13,
+      "Reference to undeclared resource": 7,
+      "Unsupported argument": 7,
+      "Unsupported block type": 3,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 1,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.data": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.operations": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV_AWS_327:rds.tf:aws_rds_cluster.app9-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app1-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app2-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app5-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:trivy:AWS-0087:ec2.tf:aws_s3_bucket.flowbucket": "\"aws:PrincipalOrgID\" = \"o-1234567890\"",
+      "terragoat:trivy:AWS-0345:db-app.tf:aws_iam_role_policy.ec2policy": "\"arn:aws:s3:::your-bucket-name/*\","
+     },
+     "verified_without_side_effects": 211
+    },
+    {
+     "escalated_rules": {},
+     "findings_with_side_effects": 73,
+     "new_findings_by_rule": {
+      "AWS-0086": 9,
+      "AWS-0087": 10,
+      "AWS-0093": 10,
+      "CKV2_AWS_6": 7,
+      "CKV2_AWS_61": 7,
+      "CKV2_AWS_62": 7,
+      "CKV2_AWS_64": 11,
+      "CKV_AWS_7": 12
+     },
+     "steps": {
+      "1": 358
+     },
+     "validate_errors": {
+      "Duplicate data": 2,
+      "Reference to undeclared input variable": 12,
+      "Reference to undeclared resource": 7,
+      "Unsupported argument": 8,
+      "Unsupported block type": 6,
+      "Value for unconfigurable attribute": 1,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 1,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.data": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.operations": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app1-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app2-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:checkov:CKV_AWS_96:rds.tf:aws_rds_cluster.app9-rds-cluster": "kms_key_id              = \"arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012\"",
+      "terragoat:trivy:AWS-0345:db-app.tf:aws_iam_role_policy.ec2policy": "\"arn:aws:s3:::your-bucket-name/*\","
+     },
+     "verified_without_side_effects": 214
+    }
+   ],
+   "proposed": [
+    {
+     "escalated_rules": {
+      "AWS-0054": 1,
+      "AWS-0086": 1,
+      "AWS-0093": 1,
+      "CKV2_AWS_12": 3,
+      "CKV2_AWS_19": 1,
+      "CKV2_AWS_30": 1,
+      "CKV2_AWS_8": 1,
+      "CKV_AWS_117": 1,
+      "CKV_AWS_137": 1,
+      "CKV_AWS_144": 4,
+      "CKV_AWS_2": 1,
+      "CKV_AWS_273": 1,
+      "CKV_AWS_286": 2,
+      "CKV_AWS_287": 2,
+      "CKV_AWS_288": 1,
+      "CKV_AWS_289": 1,
+      "CKV_AWS_324": 1,
+      "CKV_AWS_355": 1
+     },
+     "findings_with_side_effects": 76,
+     "new_findings_by_rule": {
+      "AWS-0086": 8,
+      "AWS-0091": 9,
+      "CKV2_AWS_6": 8,
+      "CKV2_AWS_61": 8,
+      "CKV2_AWS_62": 8,
+      "CKV2_AWS_64": 24,
+      "CKV_AWS_144": 8,
+      "CKV_AWS_18": 8
+     },
+     "steps": {
+      "1": 1,
+      "10": 26,
+      "2": 89,
+      "3": 123,
+      "4": 65,
+      "5": 30,
+      "6": 9,
+      "7": 6,
+      "8": 4,
+      "9": 5
+     },
+     "validate_errors": {
+      "Duplicate resource": 5,
+      "Not enough list items": 1,
+      "Reference to undeclared input variable": 2,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 2,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 2,
+      "expected enable_cloudwatch_logs_exports.3 to be one of [audit], got trace": 2,
+      "expected policies.0.untrusted_artifact_on_deployment to be one of [Warn Enforce], got ENFORCE": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_blob_storage": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "topic_arn = \"arn:aws:sns:us-east-1:123456789012:s3-events-topic\"",
+      "terragoat:checkov:CKV2_AWS_62:ec2.tf:aws_s3_bucket.flowbucket": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:trivy:AWS-0345:db-app.tf:aws_iam_role_policy.ec2policy": "\"arn:aws:s3:::example-bucket\","
+     },
+     "verified_without_side_effects": 233
+    },
+    {
+     "escalated_rules": {
+      "AWS-0054": 1,
+      "AWS-0086": 1,
+      "AWS-0104": 1,
+      "CKV2_AWS_12": 1,
+      "CKV2_AWS_30": 1,
+      "CKV2_AWS_8": 1,
+      "CKV_AWS_103": 1,
+      "CKV_AWS_117": 1,
+      "CKV_AWS_144": 4,
+      "CKV_AWS_145": 1,
+      "CKV_AWS_273": 1,
+      "CKV_AWS_279": 1,
+      "CKV_AWS_286": 2,
+      "CKV_AWS_287": 3,
+      "CKV_AWS_289": 2,
+      "CKV_AWS_355": 2
+     },
+     "findings_with_side_effects": 76,
+     "new_findings_by_rule": {
+      "AWS-0086": 9,
+      "AWS-0087": 8,
+      "AWS-0091": 8,
+      "AWS-0093": 10,
+      "CKV2_AWS_61": 7,
+      "CKV2_AWS_62": 7,
+      "CKV2_AWS_64": 22,
+      "CKV_AWS_7": 14
+     },
+     "steps": {
+      "1": 1,
+      "10": 23,
+      "2": 79,
+      "3": 139,
+      "4": 58,
+      "5": 32,
+      "6": 15,
+      "7": 2,
+      "8": 5,
+      "9": 4
+     },
+     "validate_errors": {
+      "Duplicate data": 1,
+      "Duplicate resource": 7,
+      "Missing required argument": 1,
+      "Not enough list items": 1,
+      "Reference to undeclared input variable": 3,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 2,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 1,
+      "expected enable_cloudwatch_logs_exports.3 to be one of [audit], got trace": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_blob_storage": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:placeholder-function\"",
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:default-s3-notification-handler\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.financials": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.logs": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.operations": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "terragoat:trivy:AWS-0345:db-app.tf:aws_iam_role_policy.ec2policy": "\"arn:aws:s3:::example-bucket/*\","
+     },
+     "verified_without_side_effects": 238
+    },
+    {
+     "escalated_rules": {
+      "AWS-0042": 1,
+      "AWS-0345": 1,
+      "CKV2_AWS_12": 3,
+      "CKV2_AWS_20": 1,
+      "CKV2_AWS_30": 1,
+      "CKV_AWS_137": 1,
+      "CKV_AWS_144": 4,
+      "CKV_AWS_279": 1,
+      "CKV_AWS_286": 1,
+      "CKV_AWS_287": 2,
+      "CKV_AWS_288": 2,
+      "CKV_AWS_289": 1,
+      "CKV_AWS_324": 1,
+      "CKV_AWS_355": 1
+     },
+     "findings_with_side_effects": 86,
+     "new_findings_by_rule": {
+      "AWS-0065": 11,
+      "AWS-0091": 8,
+      "CKV2_AWS_6": 7,
+      "CKV2_AWS_61": 7,
+      "CKV2_AWS_62": 7,
+      "CKV2_AWS_64": 27,
+      "CKV_AWS_144": 7,
+      "CKV_AWS_7": 13
+     },
+     "steps": {
+      "1": 1,
+      "10": 28,
+      "2": 91,
+      "3": 126,
+      "4": 71,
+      "5": 24,
+      "6": 11,
+      "7": 3,
+      "8": 3
+     },
+     "validate_errors": {
+      "Duplicate data": 2,
+      "Duplicate resource": 5,
+      "Missing required argument": 6,
+      "Not enough list items": 1,
+      "Reference to undeclared input variable": 5,
+      "expected enable_cloudwatch_logs_exports.1 to be one of [audit], got error": 2,
+      "expected enable_cloudwatch_logs_exports.2 to be one of [audit], got slow-query": 1,
+      "expected policies.0.untrusted_artifact_on_deployment to be one of [Warn Enforce], got ENFORCE": 1
+     },
+     "verified_with_invented_value": {
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_blob_storage": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:example-function\"",
+      "kaimonkey:checkov:CKV2_AWS_62:modules/storage/main.tf:aws_s3_bucket.km_public_blob": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:checkov:CKV2_AWS_62:ec2.tf:aws_s3_bucket.flowbucket": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.data": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:sample-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.financials": "lambda_function_arn = \"arn:aws:lambda:us-east-1:123456789012:function:dummy-function\"",
+      "terragoat:checkov:CKV2_AWS_62:s3.tf:aws_s3_bucket.operations": "topic_arn = \"arn:aws:sns:us-east-1:123456789012:placeholder-topic\""
+     },
+     "verified_without_side_effects": 228
+    }
+   ]
+  },
+  "rules_neither": {
+   "checkov:CKV2_AWS_12": 4,
+   "checkov:CKV2_AWS_6": 1,
+   "checkov:CKV2_AWS_8": 5,
+   "checkov:CKV_AWS_144": 2,
+   "checkov:CKV_AWS_286": 3,
+   "checkov:CKV_AWS_287": 4,
+   "checkov:CKV_AWS_288": 3,
+   "checkov:CKV_AWS_289": 4,
+   "checkov:CKV_AWS_290": 4,
+   "checkov:CKV_AWS_355": 4,
+   "trivy:AWS-0054": 1,
+   "trivy:AWS-0132": 1
+  },
+  "rules_only_agent": {
+   "checkov:CKV2_AWS_61": 4,
+   "checkov:CKV2_AWS_62": 4,
+   "checkov:CKV_AWS_136": 1,
+   "checkov:CKV_AWS_325": 5,
+   "checkov:CKV_AWS_326": 2,
+   "checkov:CKV_AWS_337": 4,
+   "checkov:CKV_AWS_91": 1,
+   "trivy:AWS-0030": 1,
+   "trivy:AWS-0079": 5,
+   "trivy:AWS-0093": 1,
+   "trivy:AWS-0132": 4,
+   "trivy:AWS-0178": 2
+  },
+  "rules_only_baseline": {
+   "checkov:CKV_AWS_144": 2,
+   "checkov:CKV_AWS_18": 1,
+   "checkov:CKV_AWS_186": 1,
+   "trivy:AWS-0089": 2,
+   "trivy:AWS-0104": 1
+  },
+  "same_result_in_every_run": {
+   "baseline": 343,
+   "proposed": 326
+  },
+  "solved_in_most_runs": {
+   "both": 249,
+   "neither": 53,
+   "only_agent": 49,
+   "only_baseline": 7
+  }
+ },
+ "difference_points": 11.8,
+ "findings": 358,
+ "interval_95": [
+  8.1,
+  15.6
+ ],
+ "outcomes": {
+  "baseline": [
+   {
+    "finding still reported": 70,
+    "new validate error": 28,
+    "not valid HCL": 1,
+    "verified": 259
+   },
+   {
+    "finding still reported": 73,
+    "new validate error": 30,
+    "not valid HCL": 1,
+    "verified": 254
+   },
+   {
+    "finding still reported": 69,
+    "new validate error": 32,
+    "not valid HCL": 1,
+    "verified": 256
+   }
+  ],
+  "proposed": [
+   {
+    "escalated": 25,
+    "finding still reported": 24,
+    "new validate error": 10,
+    "resource deleted": 1,
+    "verified": 298
+   },
+   {
+    "escalated": 24,
+    "finding still reported": 19,
+    "new validate error": 14,
+    "verified": 301
+   },
+   {
+    "escalated": 21,
+    "finding still reported": 24,
+    "new validate error": 16,
+    "verified": 297
+   }
+  ]
+ },
+ "per_run": {
+  "baseline": [
+   {
+    "errors": 0,
+    "escalated": 0,
+    "finding_removed_rate": 80.17,
+    "findings": 358,
+    "input_tokens": 156859,
+    "invalid_code": 1,
+    "mean_seconds": 0.83,
+    "mean_steps": 1,
+    "new_findings": 210,
+    "output_tokens": 107973,
+    "repairs_with_validate_errors": 28,
+    "resource_deleted": 0,
+    "scanner_only_rate": 80.17,
+    "suppression_added": 0,
+    "verified_fix_rate": 72.35,
+    "verified_fixes": 259
+   },
+   {
+    "errors": 0,
+    "escalated": 0,
+    "finding_removed_rate": 79.33,
+    "findings": 358,
+    "input_tokens": 156859,
+    "invalid_code": 1,
+    "mean_seconds": 0.85,
+    "mean_steps": 1,
+    "new_findings": 210,
+    "output_tokens": 108491,
+    "repairs_with_validate_errors": 30,
+    "resource_deleted": 0,
+    "scanner_only_rate": 79.33,
+    "suppression_added": 0,
+    "verified_fix_rate": 70.95,
+    "verified_fixes": 254
+   },
+   {
+    "errors": 0,
+    "escalated": 0,
+    "finding_removed_rate": 80.45,
+    "findings": 358,
+    "input_tokens": 156859,
+    "invalid_code": 1,
+    "mean_seconds": 0.83,
+    "mean_steps": 1,
+    "new_findings": 205,
+    "output_tokens": 108390,
+    "repairs_with_validate_errors": 32,
+    "resource_deleted": 0,
+    "scanner_only_rate": 80.45,
+    "suppression_added": 0,
+    "verified_fix_rate": 71.51,
+    "verified_fixes": 256
+   }
+  ],
+  "proposed": [
+   {
+    "errors": 0,
+    "escalated": 25,
+    "finding_removed_rate": 86.03,
+    "findings": 358,
+    "input_tokens": 2584898,
+    "invalid_code": 0,
+    "mean_seconds": 6.34,
+    "mean_steps": 3.89,
+    "new_findings": 188,
+    "output_tokens": 297459,
+    "repairs_with_validate_errors": 10,
+    "resource_deleted": 1,
+    "scanner_only_rate": 86.31,
+    "suppression_added": 0,
+    "verified_fix_rate": 83.24,
+    "verified_fixes": 298
+   },
+   {
+    "errors": 0,
+    "escalated": 24,
+    "finding_removed_rate": 87.99,
+    "findings": 358,
+    "input_tokens": 2560199,
+    "invalid_code": 0,
+    "mean_seconds": 6.2,
+    "mean_steps": 3.85,
+    "new_findings": 200,
+    "output_tokens": 298220,
+    "repairs_with_validate_errors": 14,
+    "resource_deleted": 0,
+    "scanner_only_rate": 87.99,
+    "suppression_added": 0,
+    "verified_fix_rate": 84.08,
+    "verified_fixes": 301
+   },
+   {
+    "errors": 0,
+    "escalated": 21,
+    "finding_removed_rate": 87.43,
+    "findings": 358,
+    "input_tokens": 2496723,
+    "invalid_code": 0,
+    "mean_seconds": 6.34,
+    "mean_steps": 3.79,
+    "new_findings": 210,
+    "output_tokens": 298089,
+    "repairs_with_validate_errors": 16,
+    "resource_deleted": 0,
+    "scanner_only_rate": 87.43,
+    "suppression_added": 0,
+    "verified_fix_rate": 82.96,
+    "verified_fixes": 297
+   }
+  ]
+ },
+ "prices_per_million_tokens": {
+  "input": 0.15,
+  "output": 0.6
+ },
+ "rows": [
+  [
+   "Verified fix rate (%)",
+   "71.6 ± 0.7",
+   "83.4 ± 0.6"
+  ],
+  [
+   "Finding gone, scanner check only (%)",
+   "80.0 ± 0.6",
+   "87.2 ± 0.9"
+  ],
+  [
+   "Repairs that are not valid HCL",
+   "1.0 ± 0.0",
+   "0.0 ± 0.0"
+  ],
+  [
+   "Repairs with new terraform validate errors",
+   "30.0 ± 2.0",
+   "13.3 ± 3.1"
+  ],
+  [
+   "New findings introduced",
+   "208.3 ± 2.9",
+   "199.3 ± 11.0"
+  ],
+  [
+   "Escalated to a person",
+   "0.0 ± 0.0",
+   "23.3 ± 2.1"
+  ],
+  [
+   "Model calls per finding",
+   "1.00 ± 0.00",
+   "3.84 ± 0.05"
+  ],
+  [
+   "Seconds per finding",
+   "0.84 ± 0.01",
+   "6.29 ± 0.08"
+  ],
+  [
+   "Model cost per run (USD)",
+   "0.088 ± 0.000",
+   "0.561 ± 0.007"
+  ],
+  [
+   "Run time on the worker (minutes)",
+   "6.6 ± 0.2",
+   "11.2 ± 0.5"
+  ]
+ ],
+ "run_minutes": {
+  "baseline": [
+   6.84,
+   6.38,
+   6.61
+  ],
+  "proposed": [
+   11.29,
+   10.69,
+   11.57
+  ]
+ },
+ "runs": 3,
+ "settings": {
+  "ami_id": "ami-0d355d2324283f675",
+  "availability_zone": "eu-north-1a",
+  "aws_provider": "3.76.1",
+  "checkov": "3.2.510",
+  "findings": 358,
+  "instance_id": "i-0ba97fceba32fd02b",
+  "instance_type": "m7i-flex.large",
+  "max_agent_steps": 10,
+  "max_tokens": 3000,
+  "method": "baseline",
+  "model": "qwen.qwen3-coder-30b-a3b-v1:0",
+  "python": "3.12.16",
+  "region": "eu-north-1",
+  "resumed_findings": 0,
+  "run": 1,
+  "split": "test",
+  "started_at": "2026-12-18T22:09:04+00:00",
+  "temperature": 0.0,
+  "terraform": "Terraform v1.9.8",
+  "trivy": "Version: 0.69.3",
+  "wall_seconds": 410.3,
+  "workers": 6
+ },
+ "started_at": {
+  "baseline": [
+   "2026-12-18T22:09:04+00:00",
+   "2026-12-18T22:27:17+00:00",
+   "2026-12-18T22:44:26+00:00"
+  ],
+  "proposed": [
+   "2026-12-18T22:15:57+00:00",
+   "2026-12-18T22:33:42+00:00",
+   "2026-12-18T22:51:05+00:00"
+  ]
+ }
+}
