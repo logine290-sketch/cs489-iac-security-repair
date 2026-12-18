@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform security repair</title>
+<style>
+  :root { --ink:#1b2733; --muted:#5b6875; --line:#d5dce3; --panel:#fff; --page:#f3f5f7; --accent:#0b5cad; --good:#1a7f45; --bad:#b3261e; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui,"Segoe UI",sans-serif }
+  main { max-width:1120px; margin:0 auto; padding:28px 20px 60px }
+  h1 { font-size:28px; margin:0 } h2 { font-size:19px; margin:0 0 12px }
+  .sub, .note { color:var(--muted); margin:4px 0 0 } .note { font-size:14px }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:20px; margin-top:20px }
+  table { border-collapse:collapse; width:100% } th,td { text-align:left; padding:7px 10px 7px 0; border-bottom:1px solid var(--line) }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
+  select, textarea, input { width:100%; font:inherit; padding:8px; border:1px solid #9aa7b4; border-radius:6px; background:#fff; color:inherit }
+  textarea { min-height:150px; font:13px/1.5 ui-monospace,Consolas,monospace }
+  label { display:block; font-weight:600; margin:0 0 4px }
+  button { font:inherit; font-weight:600; padding:9px 16px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer }
+  button:disabled { opacity:.55; cursor:default } :focus-visible { outline:3px solid #8ec1f5; outline-offset:2px }
+  .row { display:flex; gap:12px; flex-wrap:wrap; margin-top:12px; align-items:end } .grow { flex:1 1 260px }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; margin-top:16px }
+  pre { margin:0; padding:12px; background:#f7f9fa; border:1px solid var(--line); border-radius:6px; overflow:auto; max-height:420px; font:13px/1.5 ui-monospace,Consolas,monospace }
+  ul.checks { list-style:none; padding:0; margin:8px 0 } .good { color:var(--good) } .bad { color:var(--bad) } .scroll { overflow-x:auto } .graph { width:100%; max-height:340px; object-fit:contain }
+</style>
+</head>
+<body>
+<main>
+  <h1>Terraform security repair</h1>
+  <p class="sub">CS489 Cloud Computing. One model call compared with a tool-using agent that checks its own fix.</p>
+  <p class="note" id="server"></p>
+
+  <section>
+    <h2>Measured results</h2>
+    <div class="scroll" id="results">Loading…</div>
+  </section>
+
+  <section>
+    <h2>Repair a finding from the test set</h2>
+    <div class="row">
+      <div class="grow"><label for="filter">Filter</label><input id="filter" placeholder="for example s3 or CKV_AWS_18"></div>
+      <div class="grow"><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
+    </div>
+    <div class="row"><div class="grow"><label for="finding">Finding</label><select id="finding"></select></div></div>
+    <div class="row">
+      <button data-method="baseline">Repair with baseline</button>
+      <button data-method="proposed">Repair with agent</button>
+    </div>
+    <div class="two">
+      <div><label>Original code</label><pre id="before"></pre></div>
+      <div><label id="after-label">Repaired code</label><pre id="after">No repair yet.</pre></div>
+    </div>
+    <div id="verdict" role="status"></div>
+  </section>
+
+  <section>
+    <h2>Scan your own Terraform code</h2>
+    <label for="own">Terraform code</label>
+    <textarea id="own" spellcheck="false">resource "aws_s3_bucket" "example" {
+  bucket = "cs489-example"
+  acl    = "public-read"
+}</textarea>
+    <div class="row"><button id="scan">Scan</button></div>
+    <div class="scroll" id="scan-result" role="status"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+let findings = [];
+
+async function call(url, body) {
+  const options = body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Access-Code": $("code").value }, body: JSON.stringify(body) } : {};
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({ error: `The server answered ${response.status}.` }));
+  if (!response.ok) throw new Error(data.error || `The server answered ${response.status}.`);
+  return data;
+}
+function table(head, rows, numeric = []) {
+  const t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody();
+  head.forEach((x, i) => h.append(el("th", x, numeric.includes(i) ? "n" : "")));
+  rows.forEach(r => { const tr = b.insertRow(); r.forEach((x, i) => tr.append(el("td", x, numeric.includes(i) ? "n" : ""))); });
+  return t;
+}
+async function overview() {
+  const d = await call("/api/overview");
+  $("server").textContent = `Served by ${d.server.instance} in ${d.server.zone}. Model: ${d.model}. Dataset: ${d.dataset.clean_findings} findings, ${d.dataset.test_findings} in the test set.`;
+  const c = d.comparison;
+  if (!c) return $("results").replaceChildren(el("p", "The experiments have not finished yet."));
+  const graphs = el("div", undefined, "two");
+  [["fix_rate.png", "Bar chart of the verified fix rate of both approaches"],
+   ["fix_rate_by_group.png", "Bar chart of the verified fix rate per benchmark and scanner"],
+   ["scaling.png", "Line charts of scans per second and response time while the service grew from two to four servers"]].forEach(([name, alt]) => {
+    const img = el("img", undefined, "graph"); img.src = `/graphs/${name}`; img.alt = alt; img.onerror = () => img.remove(); graphs.append(img); });
+  $("results").replaceChildren(table(["Metric", "Baseline", "Agent"], c.rows, [1, 2]),
+    el("p", `Agent minus baseline: ${c.difference_points} points (95% interval ${c.interval_95[0]} to ${c.interval_95[1]}), ${c.findings} findings, ${c.runs} runs per approach.`, "note"), graphs);
+}
+function show() {
+  const f = findings.find(x => x.id === $("finding").value);
+  $("before").textContent = f ? f.code : "";
+}
+function list() {
+  const q = $("filter").value.toLowerCase();
+  const match = findings.filter(f => `${f.rule_id} ${f.title} ${f.resource} ${f.project}`.toLowerCase().includes(q));
+  $("finding").replaceChildren(...match.map(f => { const o = el("option", `${f.rule_id} · ${f.resource} · ${f.title}`); o.value = f.id; return o; }));
+  show();
+}
+async function repair(method) {
+  const buttons = document.querySelectorAll("button[data-method]");
+  buttons.forEach(b => b.disabled = true);
+  $("after").textContent = "Working…"; $("verdict").replaceChildren();
+  $("after-label").textContent = method === "baseline" ? "Repaired code (baseline)" : "Repaired code (agent)";
+  try {
+    const { job } = await call("/api/repair", { method, finding: $("finding").value });
+    let r, tries = 0;
+    do {
+      if (++tries > 120) throw new Error("The repair took too long.");
+      await new Promise(x => setTimeout(x, 2500));
+      r = await call(`/api/jobs/${job}`);
+    } while (r.state !== "done");
+    $("after").textContent = r.code || "No code was returned.";
+    const v = r.verdict, errors = v.new_validate_errors;
+    const checks = el("ul", undefined, "checks");
+    [["The code is valid", v.parses], ["The resource was kept", v.resource_kept], ["No warning was hidden", v.no_suppression],
+     ["The finding is gone", v.target_removed], ["terraform validate passes", errors ? !errors.length : null]]
+      .forEach(([name, ok]) => checks.append(el("li", `${ok == null ? "Not run" : ok ? "Pass" : "Fail"}: ${name}`, ok == null ? "" : ok ? "good" : "bad")));
+    $("verdict").replaceChildren(
+      el("h2", v.verified ? "Verified fix" : "Not a verified fix", v.verified ? "good" : "bad"), checks,
+      el("p", `${r.repair_seconds} s, ${r.usage.calls} model calls, ${(v.new_findings || []).length} new findings. ${r.note || ""}`, "note"));
+  } catch (e) { $("after").textContent = e.message; }
+  buttons.forEach(b => b.disabled = false);
+}
+$("filter").oninput = list; $("finding").onchange = show;
+document.querySelectorAll("button[data-method]").forEach(b => b.onclick = () => repair(b.dataset.method));
+$("scan").onclick = async () => {
+  $("scan").disabled = true; $("scan-result").textContent = "Scanning…";
+  try {
+    const r = await call("/api/scan", { code: $("own").value });
+    $("scan-result").replaceChildren(
+      el("p", `${r.findings.length} findings in ${r.seconds} s, scanned by ${r.server.instance}.`, "note"),
+      table(["Scanner", "Rule", "Resource", "Problem"], r.findings.map(f => [f.scanner, f.rule_id, f.resource, f.title])));
+  } catch (e) { $("scan-result").textContent = e.message; }
+  $("scan").disabled = false;
+};
+overview().catch(e => $("results").textContent = e.message);
+call("/api/findings").then(d => { findings = d; list(); }).catch(e => $("before").textContent = e.message);
+</script>
+</body>
+</html>
