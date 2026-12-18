@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CS489 IaC security repair - storage (S3 bucket and container registry). Deploy this stack first.
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub iacrepair-${AWS::AccountId}-${AWS::Region}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      # Versioning protects results: a repeated run never destroys an earlier one.
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: raw-data-to-infrequent-access   # raw data is read rarely after preprocessing
+            Status: Enabled
+            Prefix: raw/
+            Transitions: [{StorageClass: STANDARD_IA, TransitionInDays: 30}]
+          - Id: remove-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 60}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 3}
+      NotificationConfiguration:
+        EventBridgeConfiguration: {EventBridgeEnabled: true}
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyUnencryptedTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Bucket.Arn, !Sub "${Bucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: iacrepair-dataset
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: {ScanOnPush: true}
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan",
+          "countNumber":3},"action":{"type":"expire"}}]}
+
+Outputs:
+  BucketName: {Value: !Ref Bucket}
+  RepositoryUri: {Value: !GetAtt Repository.RepositoryUri}

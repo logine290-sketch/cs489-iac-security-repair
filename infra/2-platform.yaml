@@ -1,0 +1,636 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CS489 IaC security repair - network, compute, scaling, container job, Lambda, IAM and monitoring.
+
+Parameters:
+  Bucket: {Type: String, Description: Bucket created by the storage stack}
+  RepositoryUri: {Type: String, Description: ECR repository created by the storage stack}
+  ImageTag: {Type: String, Default: v1}
+  CodeKey: {Type: String, Default: code/iacrepair.zip}
+  ModelId: {Type: String, Default: "qwen.qwen3-coder-30b-a3b-v1:0"}
+  WebCidr: {Type: String, Default: 0.0.0.0/0, Description: Who may open the web page on port 80}
+  WebInstanceType: {Type: String, Default: t3.small}
+  WorkerInstanceType: {Type: String, Default: m7i-flex.large}
+  WebMin: {Type: Number, Default: 2}
+  WebMax: {Type: Number, Default: 4}
+  Member1: {Type: String, Description: IAM user name of team member 1}
+  Member2: {Type: String, Description: IAM user name of team member 2}
+  Member3: {Type: String, Description: IAM user name of team member 3}
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  # ---------------------------------------------------------------- network
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: iacrepair-vpc}]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties: {Tags: [{Key: Name, Value: iacrepair-igw}]}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref InternetGateway}
+
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: iacrepair-public-1}]
+  PrivateSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: iacrepair-private-1}]
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: iacrepair-public-2}]
+  PrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.3.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: iacrepair-private-2}]
+
+  NatAddress:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: {Domain: vpc, Tags: [{Key: Name, Value: iacrepair-nat}]}
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId: !Ref PublicSubnet1
+      AllocationId: !GetAtt NatAddress.AllocationId
+      Tags: [{Key: Name, Value: iacrepair-nat}]
+
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc, Tags: [{Key: Name, Value: iacrepair-public}]}
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: {RouteTableId: !Ref PublicRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref InternetGateway}
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc, Tags: [{Key: Name, Value: iacrepair-private}]}
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PrivateRoutes, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatGateway}
+  PublicAssociation1:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet1, RouteTableId: !Ref PublicRoutes}
+  PublicAssociation2:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet2, RouteTableId: !Ref PublicRoutes}
+  PrivateAssociation1:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnet1, RouteTableId: !Ref PrivateRoutes}
+  PrivateAssociation2:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnet2, RouteTableId: !Ref PrivateRoutes}
+  # S3 traffic from the private subnets stays inside AWS and does not pay NAT charges.
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PrivateRoutes]
+
+  # --------------------------------------------------------- security groups
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Load balancer - web traffic in, only the web servers out
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref WebCidr, Description: Web page}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 10.0.1.0/24, Description: Web servers in AZ A}
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 10.0.3.0/24, Description: Web servers in AZ B}
+      Tags: [{Key: Name, Value: iacrepair-alb}]
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Web servers - only reachable from the load balancer, no SSH
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: AWS APIs and package downloads}
+      Tags: [{Key: Name, Value: iacrepair-web}]
+  WorkerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Experiment worker and container job - nothing can connect in
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: AWS APIs and package downloads}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Load test through the load balancer}
+      Tags: [{Key: Name, Value: iacrepair-worker}]
+
+  # -------------------------------------------------------------------- IAM
+  # Session Manager gives shell access without SSH, open ports or shared keys.
+  SessionManagerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: iacrepair-session-manager
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - ssm:UpdateInstanceInformation
+              - ssmmessages:CreateControlChannel
+              - ssmmessages:CreateDataChannel
+              - ssmmessages:OpenControlChannel
+              - ssmmessages:OpenDataChannel
+              - ec2messages:AcknowledgeMessage
+              - ec2messages:DeleteMessage
+              - ec2messages:FailMessage
+              - ec2messages:GetEndpoint
+              - ec2messages:GetMessages
+              - ec2messages:SendReply
+            Resource: "*"   # these actions do not support resource-level permissions
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iacrepair-web
+      ManagedPolicyArns: [!Ref SessionManagerPolicy]
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: web
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadCodeAndDataset
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::${Bucket}/code/*
+                  - !Sub arn:aws:s3:::${Bucket}/raw/sources/*
+                  - !Sub arn:aws:s3:::${Bucket}/processed/*
+                  - !Sub arn:aws:s3:::${Bucket}/results/summary/*
+              - Sid: DemoJobs
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub arn:aws:s3:::${Bucket}/results/demo/*
+              - Sid: FindObjects
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${Bucket}
+              - Sid: CallOneModel
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelId}
+              - Sid: ReadAccessCode
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AccessCode
+              - Sid: WriteLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !GetAtt WebLogs.Arn
+  WebProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {InstanceProfileName: iacrepair-web, Roles: [!Ref WebRole]}
+
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iacrepair-worker
+      ManagedPolicyArns: [!Ref SessionManagerPolicy]
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: worker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadProjectData
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:aws:s3:::${Bucket}/*
+              - Sid: WriteResultsAndSchema
+                Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub arn:aws:s3:::${Bucket}/results/*
+                  - !Sub arn:aws:s3:::${Bucket}/processed/schema/*
+              - Sid: FindObjects
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${Bucket}
+              - Sid: CallModels
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/*
+              - Sid: WriteLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !GetAtt WorkerLogs.Arn
+  WorkerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {InstanceProfileName: iacrepair-worker, Roles: [!Ref WorkerRole]}
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iacrepair-dataset-task
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: dataset
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BuildDataset
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource:
+                  - !Sub arn:aws:s3:::${Bucket}/raw/*
+                  - !Sub arn:aws:s3:::${Bucket}/processed/*
+  TaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iacrepair-dataset-execution
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: start-container
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: "*"}
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/iacrepair-dataset
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt DatasetLogs.Arn
+
+  SummaryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iacrepair-summary-lambda
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: summary
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub "arn:aws:s3:::${Bucket}/results/*"}
+              - {Effect: Allow, Action: s3:PutObject, Resource: !Sub "arn:aws:s3:::${Bucket}/results/summary/*"}
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: {StringEquals: {"cloudwatch:namespace": IaCRepair}}
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt SummaryLogs.Arn
+
+  # This account type does not allow IAM groups, so the policy is attached to each user.
+  TeamPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: iacrepair-team
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ViewProject
+            Effect: Allow
+            Action:
+              - ec2:Describe*
+              - elasticloadbalancing:Describe*
+              - autoscaling:Describe*
+              - ecs:Describe*
+              - ecs:List*
+              - lambda:ListFunctions
+              - cloudformation:DescribeStack*
+              - cloudformation:ListStacks
+              - cloudwatch:Get*
+              - cloudwatch:List*
+              - cloudwatch:Describe*
+              - logs:DescribeLogGroups
+            Resource: "*"
+          - Sid: ReadProjectLogs
+            Effect: Allow
+            Action: [logs:DescribeLogStreams, logs:FilterLogEvents, logs:GetLogEvents]
+            Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/iacrepair/*
+          - Sid: ReadProjectBucket
+            Effect: Allow
+            Action: [s3:GetObject, s3:ListBucket]
+            Resource: [!Sub "arn:aws:s3:::${Bucket}", !Sub "arn:aws:s3:::${Bucket}/*"]
+          - Sid: StartAndStopTheWorker
+            Effect: Allow
+            Action: [ec2:StartInstances, ec2:StopInstances, ssm:StartSession]
+            Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+            Condition: {StringEquals: {"aws:ResourceTag/Name": iacrepair-worker}}
+          - Sid: OwnSessionsOnly
+            Effect: Allow
+            Action: [ssm:TerminateSession, ssm:ResumeSession]
+            Resource: "arn:aws:ssm:*:*:session/${aws:username}-*"
+  User1: {Type: AWS::IAM::User, Properties: {UserName: !Ref Member1, ManagedPolicyArns: [!Ref TeamPolicy]}}
+  User2: {Type: AWS::IAM::User, Properties: {UserName: !Ref Member2, ManagedPolicyArns: [!Ref TeamPolicy]}}
+  User3: {Type: AWS::IAM::User, Properties: {UserName: !Ref Member3, ManagedPolicyArns: [!Ref TeamPolicy]}}
+
+  # Visitors need this code to start a repair, so strangers cannot spend the AI budget.
+  AccessCode:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: iacrepair/access-code
+      Description: Code that the web page asks for before it runs a repair
+      GenerateSecretString: {PasswordLength: 10, ExcludePunctuation: true, ExcludeCharacters: 0O1lI}
+
+  # ------------------------------------------------------------------- logs
+  WebLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /iacrepair/web, RetentionInDays: 30}}
+  WorkerLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /iacrepair/worker, RetentionInDays: 30}}
+  DatasetLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /iacrepair/dataset, RetentionInDays: 30}}
+  SummaryLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /iacrepair/summary, RetentionInDays: 30}}
+
+  # ---------------------------------------------------------------- compute
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties: {KeyName: iacrepair-key, KeyType: ed25519}
+
+  Worker:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateDefaultRoute, PrivateAssociation1]
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref WorkerInstanceType
+      KeyName: !Ref KeyPair
+      IamInstanceProfile: !Ref WorkerProfile
+      SubnetId: !Ref PrivateSubnet1
+      SecurityGroupIds: [!Ref WorkerSecurityGroup]
+      Monitoring: true
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 30, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: iacrepair-worker}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          exec > /var/log/iacrepair-setup.log 2>&1
+          set -euxo pipefail
+          dnf install -y unzip
+          mkdir -p /opt/iacrepair
+          aws s3 cp s3://${Bucket}/${CodeKey} /tmp/code.zip --region ${AWS::Region}
+          unzip -oq /tmp/code.zip -d /opt/iacrepair
+          bash /opt/iacrepair/infra/bootstrap.sh worker ${AWS::Region} ${Bucket} '${ModelId}'
+
+  WebTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: iacrepair-web
+      LaunchTemplateData:
+        ImageId: !Ref Ami
+        InstanceType: !Ref WebInstanceType
+        KeyName: !Ref KeyPair
+        IamInstanceProfile: {Arn: !GetAtt WebProfile.Arn}
+        SecurityGroupIds: [!Ref WebSecurityGroup]
+        Monitoring: {Enabled: true}
+        MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 16, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{Key: Name, Value: iacrepair-web}]
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            exec > /var/log/iacrepair-setup.log 2>&1
+            set -euxo pipefail
+            dnf install -y unzip
+            mkdir -p /opt/iacrepair
+            aws s3 cp s3://${Bucket}/${CodeKey} /tmp/code.zip --region ${AWS::Region}
+            unzip -oq /tmp/code.zip -d /opt/iacrepair
+            bash /opt/iacrepair/infra/bootstrap.sh web ${AWS::Region} ${Bucket} '${ModelId}'
+
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: GatewayAttachment
+    Properties:
+      Name: iacrepair-alb
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnet1, !Ref PublicSubnet2]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      LoadBalancerAttributes:
+        - {Key: routing.http.drop_invalid_header_fields.enabled, Value: "true"}
+  WebTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: iacrepair-web
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 8080
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 4
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: "30"}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref WebTargets}]
+
+  WebGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: [PrivateDefaultRoute, PrivateAssociation1, PrivateAssociation2, Listener]
+    Properties:
+      AutoScalingGroupName: iacrepair-web
+      VPCZoneIdentifier: [!Ref PrivateSubnet1, !Ref PrivateSubnet2]
+      LaunchTemplate: {LaunchTemplateId: !Ref WebTemplate, Version: !GetAtt WebTemplate.LatestVersionNumber}
+      MinSize: !Ref WebMin
+      MaxSize: !Ref WebMax
+      TargetGroupARNs: [!Ref WebTargets]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 600
+      DefaultInstanceWarmup: 240
+      MetricsCollection: [{Granularity: 1Minute}]
+  ScaleOnCpu:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref WebGroup
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification: {PredefinedMetricType: ASGAverageCPUUtilization}
+        TargetValue: 50
+
+  # ------------------------------------------------ dataset job on Fargate
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties: {ClusterName: iacrepair}
+  DatasetTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: iacrepair-dataset
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "1024"
+      Memory: "3072"
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ExecutionRoleArn: !GetAtt TaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: dataset
+          Image: !Sub ${RepositoryUri}:${ImageTag}
+          Essential: true
+          Environment:
+            - {Name: IACREPAIR_BUCKET, Value: !Ref Bucket}
+            - {Name: AWS_REGION, Value: !Ref AWS::Region}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref DatasetLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: build
+
+  # ------------------------------------- summary Lambda, started by new results
+  SummaryFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: iacrepair-summary
+      Description: Summarises every finished experiment run and publishes its metrics
+      Runtime: python3.13
+      Handler: summarise.handler
+      Role: !GetAtt SummaryRole.Arn
+      MemorySize: 256
+      Timeout: 60
+      Code: {S3Bucket: !Ref Bucket, S3Key: code/summary-lambda.zip}
+      LoggingConfig: {LogGroup: !Ref SummaryLogs}
+  NewResults:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: iacrepair-new-results
+      Description: A finished run was written to results/<method>/run<N>/results.jsonl
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail:
+          bucket: {name: [!Ref Bucket]}
+          object: {key: [{wildcard: "results/*/run*/results.jsonl"}]}
+      Targets: [{Id: summary, Arn: !GetAtt SummaryFunction.Arn}]
+  NewResultsPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SummaryFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt NewResults.Arn
+
+  # ------------------------------------------------------------- monitoring
+  WorkerErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref WorkerLogs
+      FilterPattern: '" ERROR "'
+      MetricTransformations: [{MetricNamespace: IaCRepair, MetricName: WorkerErrors, MetricValue: "1", DefaultValue: 0}]
+  WorkerErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: iacrepair-worker-errors
+      AlarmDescription: More than 5 repairs failed with an error within 5 minutes
+      Namespace: IaCRepair
+      MetricName: WorkerErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  UnhealthyWebAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: iacrepair-unhealthy-web-servers
+      AlarmDescription: At least one web server fails its health check
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - {Name: TargetGroup, Value: !GetAtt WebTargets.TargetGroupFullName}
+        - {Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName}
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  IdleWorkerAlarm:   # stops the worker after an idle hour, so it does not use up credits
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: iacrepair-stop-idle-worker
+      AlarmDescription: Stops the experiment worker after 60 minutes below 3 percent CPU
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{Name: InstanceId, Value: !Ref Worker}]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 12
+      Threshold: 3
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Sub "arn:aws:automate:${AWS::Region}:ec2:stop"]
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: iacrepair
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Verified fix rate, latest value of each run (%)", "region": "${AWS::Region}", "view": "singleValue", "stat": "Average", "period": 60,
+            "start": "-P14D", "end": "P0D", "setPeriodToTimeRange": false,
+            "metrics": [[{"expression": "SEARCH('{IaCRepair,Method,Run} MetricName=\"VerifiedFixRate\"', 'Average', 60)", "id": "e1", "label": "${!PROP('Dim.Method')} ${!PROP('Dim.Run')}"}]]}},
+          {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Experiment worker CPU (%) and errors", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["AWS/EC2", "CPUUtilization", "InstanceId", "${Worker}"],
+                        ["IaCRepair", "WorkerErrors", {"stat": "Sum", "yAxis": "right"}]]}},
+          {"type": "metric", "x": 0, "y": 6, "width": 8, "height": 6, "properties": {
+            "title": "Auto Scaling: web servers in service", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", "${WebGroup}"],
+                        [".", "GroupDesiredCapacity", ".", "."]]}},
+          {"type": "metric", "x": 8, "y": 6, "width": 8, "height": 6, "properties": {
+            "title": "Web servers: average CPU (%)", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", "${WebGroup}"]],
+            "annotations": {"horizontal": [{"label": "scaling target", "value": 50}]}}},
+          {"type": "metric", "x": 16, "y": 6, "width": 8, "height": 6, "properties": {
+            "title": "Load balancer: requests and response time", "region": "${AWS::Region}", "period": 60,
+            "metrics": [["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "${LoadBalancer.LoadBalancerFullName}", {"stat": "Sum"}],
+                        [".", "TargetResponseTime", ".", ".", {"stat": "Average", "yAxis": "right"}]]}},
+          {"type": "metric", "x": 0, "y": 12, "width": 8, "height": 6, "properties": {
+            "title": "Summary Lambda", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+            "metrics": [["AWS/Lambda", "Invocations", "FunctionName", "${SummaryFunction}"], [".", "Errors", ".", "."]]}},
+          {"type": "log", "x": 8, "y": 12, "width": 16, "height": 6, "properties": {
+            "title": "Latest experiment log lines", "region": "${AWS::Region}", "view": "table",
+            "query": "SOURCE '${WorkerLogs}' | fields @timestamp, @message | filter @message like /verified=/ | sort @timestamp desc | limit 50"}}
+        ]}
+
+Outputs:
+  WebAddress: {Value: !Sub "http://${LoadBalancer.DNSName}"}
+  WorkerId: {Value: !Ref Worker}
+  ClusterName: {Value: !Ref Cluster}
+  TaskDefinition: {Value: !Ref DatasetTask}
+  PrivateSubnets: {Value: !Sub "${PrivateSubnet1},${PrivateSubnet2}"}
+  WorkerSecurityGroupId: {Value: !Ref WorkerSecurityGroup}
